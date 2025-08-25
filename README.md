@@ -1,6 +1,5 @@
 ## Deploying a custom OPNsense image to AWS EC2
-
-Recently, I was tasked with deploying a custom **OPNsense** image to **AWS** for testing purposes. Motivated by the lack of up-to-date and detailed documentation on how to deploy a custom OPNsense (FreeBSD-based) image to AWS, I decided to share my experience and steps with the community.
+Recently, I was tasked with deploying a custom [**OPNsense**](https://opnsense.org) image to **AWS EC2** for testing purposes. Motivated by the lack of up-to-date and detailed documentation on how to deploy a custom OPNsense (FreeBSD-based) image to AWS, I decided to share my experience and steps with the community.
 
 > ⚠️ **Disclaimer:**  
 This guide is intended for **testing and educational purposes**. It is **not a replacement** for the official OPNsense® Firewall/Router/VPN/IDPS offering available on the AWS Marketplace.  
@@ -8,16 +7,16 @@ While it is theoretically possible to use this setup in production, please be aw
 
 ---
 
-### High-Level overview
+### High-level overview
 
-To successfully deploy a custom OPNsense image to AWS, follow these steps:
+To successfully deploy a custom OPNsense image to AWS EC2, follow these steps:
 
-1. **Prepare the image using Hyper-V**  
-2. **Modify the local installation to meet AWS requirements**  
-3. **Upload the virtual hard disk (VHDX) to an S3 bucket**  
-4. **Import a snapshot from the VHDX stored in S3**  
-5. **Create a private AMI from the snapshot**  
-6. **Launch an EC2 instance using the private AMI**
+[1. **Prepare the image using Hyper-V**](#1-prepare-the-image-using-hyper-v)  
+[2. **Modify the local installation to meet AWS requirements**](#2-modify-the-local-installation-to-meet-aws-requirements)  
+[3. **Upload the virtual hard disk (VHDX) to an S3 bucket**](#3-upload-the-virtual-hard-disk-vhdx-to-an-s3-bucket)  
+[4. **Import a snapshot from the VHDX stored in S3**](#4-import-a-snapshot-from-the-vhdx-stored-in-s3)  
+[5. **Create a private AMI from the snapshot**](#5-create-a-private-ami-from-the-snapshot)    
+[6. **Launch an EC2 instance using the private AMI**](#6-launch-an-ec2-instance-using-the-private-ami)  
 
 Ready to saddle up and deploy? Let’s dive in!
 
@@ -64,7 +63,7 @@ Ready to saddle up and deploy? Let’s dive in!
   <img src="screenshots/wizz-11.png" width="600">
 
 - Start the VM.  
-  <img src="screenshots/wizz-11.png" width="600">
+  <img src="screenshots/wizz-12.png" width="600">
 
 If you get something like this at the end of the boot process, that's a good sign. Log in with:
 
@@ -106,11 +105,16 @@ If you get something like this at the end of the boot process, that's a good sig
 - In the OPNsense menu, choose option `2` and set your LAN interface to get its IP from the DHCP server.  
   <img src="screenshots/assign-if-dhcp.png" width="600">
 
+
+##### [Back to High-level overview](#high-level-overview)
 ---
 
 ### 2. Modify the local installation to meet AWS requirements
 
 - Log in to `https://<LAN IP>`
+
+- **Username:** `root`  
+- **Password:** `opnsense` (or the password you’ve set)
 
 - Go to **System → Administration** and configure the following:
 
@@ -122,9 +126,9 @@ If you get something like this at the end of the boot process, that's a good sig
   - Permit **password login**
   - Check the **Console driver**
   - Set **Primary console** to **Serial console**  
-    *(This is extremely useful because you can later access your VM from the serial console to assign interfaces and complete setup.)*
+    *(The EC2 Serial Console is a feature provided by AWS for troubleshooting EC2 instances, especially when network access is unavailable. It connects to the instance's low-level system console, similar to a physical serial port. This is extremely useful because you can later access your VM from the serial console to assign interfaces and complete setup.)*
   - Set **Secondary console** to **VGA console**
-  - Uncheck the **Password proptect the console menu**
+  - Uncheck the **Password protect the console menu**
 
   <img src="screenshots/web-console-1.png" width="600">
 
@@ -133,6 +137,8 @@ If you get something like this at the end of the boot process, that's a good sig
 
   <img src="screenshots/web-console-2.png" width="600">
 
+
+##### [Back to High-level overview](#high-level-overview)
 ---
 
 ### 3. Upload the virtual hard disk (VHDX) to an S3 bucket
@@ -143,6 +149,8 @@ If you get something like this at the end of the boot process, that's a good sig
 
   <img src="screenshots/s3.png" width="600">
 
+
+##### [Back to High-level overview](#high-level-overview)
 ---
 
 ### 4. Import a snapshot from the VHDX stored in S3
@@ -182,12 +190,14 @@ aws ec2 describe-import-snapshot-tasks \
 
 Wait until `Status = completed`.
 
+
+##### [Back to High-level overview](#high-level-overview)
 ---
 
 ### 5. Create a private AMI from the snapshot
 
-Since you used a Generation 2 VM, make sure the boot mode is **UEFI** and **ENA (Elastic Network Adapter)** is enabled.  
-Unlike pfSense CE, OPNsense has a prebuilt `if_ena.ko` kernel module required to load ENA.
+Since you used a Generation 2 VM, make sure the boot mode is **UEFI** and [**ENA (Elastic Network Adapter)**](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/enhanced-networking-ena.html) is enabled.  
+Unlike pfSense CE, OPNsense has a prebuilt [`if_ena.ko`](https://github.com/amzn/amzn-drivers/blob/master/kernel/fbsd/ena/README.rst) kernel module required to load ENA.
 
 ```bash
 aws ec2 register-image \
@@ -206,6 +216,8 @@ You should now see your custom AMI under **EC2 → Images → AMIs** in the AWS 
 
 <img src="screenshots/ami-menu.png" width="600">
 
+
+##### [Back to High-level overview](#high-level-overview)
 ---
 
 ### 6. Launch an EC2 instance using the private AMI
@@ -226,7 +238,7 @@ You should now see your custom AMI under **EC2 → Images → AMIs** in the AWS 
 
   <img src="screenshots/ec2-launch-3.png" width="600">
 
-- Launch the instance and connect using the **serial console**.
+- Launch the instance and connect using the **serial console** that we previously enabled.
 
   <img src="screenshots/ec2-connect-serial.png" width="600">
 
@@ -246,6 +258,8 @@ https://<WAN IP>
 > ⚠️ **Reminder:**  
 Don't forget to revert the WAN firewall rules described in step #2 once you're done with setup. OPNsense should only be accessible from a trusted LAN subnet or via VPN.
 
+
+##### [Back to High-level overview](#high-level-overview)
 ---
 
 🎉 **Congratulations! You made it!** 😄
